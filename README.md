@@ -62,6 +62,7 @@ setup/setup.R を --all を付けて Rscript で実行してください。
 - [prompts/hitokoto.md](prompts/hitokoto.md): 作る①で貼る一言版
 - [prompts/dankai.md](prompts/dankai.md): 作る②で貼る段階版
 - [prompts/stuck.md](prompts/stuck.md): 止まったときに AI に返す一言と、段階ごとの見本コード
+- [prompts/day2.md](prompts/day2.md): 第2回で貼る文面
 - [data-sources.md](data-sources.md): データの取得先
 
 統計のデータは入れていません。当日、AI に取りに行かせます。取ってきたデータは `data/`、できた地図と表は `out/` に入ります。
