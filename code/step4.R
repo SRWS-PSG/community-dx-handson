@@ -30,3 +30,15 @@ names(display) <- c("区", "高齢単身世帯", "一キロ超", "割合")
 print(display)
 print(paste("市の高齢単身世帯", city_total, "うち1km超", city_over_limit,
   if (matches) "区の合計と一致" else "区の合計と不一致"))
+
+# 合算の組が1kmの境をまたぐと、世帯がどちら側にあるか分からない。
+# 合算先が市内にない秘匿メッシュは、市内の表に世帯数がないため除く。
+groups <- rows |>
+  mutate(group_code = if_else(htksyori %in% "2", htksaki, key_code)) |>
+  filter(group_code %in% key_code) |>
+  group_by(group_code) |>
+  summarise(total = sum(solo_households, na.rm = TRUE),
+    all_over = all(distance_m > 1000), any_over = any(distance_m > 1000))
+lower <- sum(groups$total[groups$all_over])
+upper <- sum(groups$total[groups$any_over])
+print(sprintf("合算でどちら側か分からない世帯を考えると、市の1km超は %d〜%d 世帯", lower, upper))

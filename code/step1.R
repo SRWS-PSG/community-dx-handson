@@ -24,10 +24,18 @@ download_data <- function(url, file_name, member = NULL) {
     }
   }
   if (endsWith(file_name, ".zip")) {
+    extraction_failed <- function(condition) {
+      file.remove(destination)
+      stop("展開できません。取得先は ", url)
+    }
     tryCatch(unzip(destination, exdir = "data"),
-      warning = function(w) stop("展開できません。取得先は ", url),
-      error = function(e) stop("展開できません。取得先は ", url)
-    )
+      warning = extraction_failed, error = extraction_failed)
+    # 中身が壊れていても警告が出ないことがあるので、展開後の大きさを書庫の記録と比べる
+    contents <- unzip(destination, list = TRUE)
+    contents <- contents[!endsWith(contents$Name, "/"), ]
+    if (!isTRUE(all(file.size(file.path("data", contents$Name)) == contents$Length))) {
+      extraction_failed()
+    }
   }
   cat(file_name, file.size(destination), "バイト\n")
 }
