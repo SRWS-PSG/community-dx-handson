@@ -47,16 +47,25 @@ setup <- function(args) {
   dir.create("out", showWarnings = FALSE)
   available <- read.csv("setup/packages.csv", fileEncoding = "UTF-8")
   packages <- available$package[available$need == "必須" | "--all" %in% args]
+  minimum <- setNames(available$min_version, available$package)
+  installed_version <- function(pkg) {
+    tryCatch(packageVersion(pkg, lib.loc = .libPaths()), error = function(e) NULL)
+  }
+  needs_install <- function(pkg) {
+    version <- installed_version(pkg)
+    is.null(version) || version < minimum[[pkg]]
+  }
+  binary <- Sys.info()[["sysname"]] %in% c("Windows", "Darwin")
   if (!"--check" %in% args) {
-    pending <- Filter(function(pkg) !nzchar(system.file(package = pkg)), packages)
+    pending <- Filter(needs_install, packages)
     for (i in seq_along(pending)) {
       pkg <- pending[i]
-      if (nzchar(system.file(package = pkg))) next
+      if (!needs_install(pkg)) next
       cat(sprintf("[%d/%d] %s を入れています\n", i, length(pending), pkg))
       tryCatch({
         lib_path <- install_dir()
         repo <- "https://cloud.r-project.org"
-        if (Sys.info()[["sysname"]] %in% c("Windows", "Darwin")) {
+        if (binary) {
           install.packages(pkg, lib = lib_path, repos = repo, type = "binary")
         } else {
           install.packages(pkg, lib = lib_path, repos = repo)
@@ -78,13 +87,17 @@ setup <- function(args) {
   record(paste("R", getRversion(), "OS", Sys.info()[["sysname"]]))
   loaded <- character()
   for (pkg in available$package) {
-    if (requireNamespace(pkg, quietly = TRUE)) {
+    version <- installed_version(pkg)
+    if (pkg %in% packages && !is.null(version) && version < minimum[[pkg]]) {
+      check(pkg, FALSE, sprintf("（版 %s は古い。%s 以上が必要）", version, minimum[[pkg]]))
+    } else if (requireNamespace(pkg, quietly = TRUE)) {
       loaded <- c(loaded, pkg)
-      check(pkg, TRUE, paste0("（版 ", packageVersion(pkg), "）"))
-    } else if (pkg %in% available$package[available$need == "任意"]) {
+      check(pkg, TRUE, paste0("（版 ", version, "）"))
+    } else if (!pkg %in% packages) {
       record(paste(pkg, "任意（未導入）"))
     } else {
-      check(pkg, FALSE, sprintf('（読み込めません。R を開き直して install.packages("%s") を実行）', pkg))
+      type_arg <- if (binary) ', type = "binary"' else ""
+      check(pkg, FALSE, sprintf('（読み込めません。R を開き直して install.packages("%s"%s) を実行）', pkg, type_arg))
     }
   }
 
